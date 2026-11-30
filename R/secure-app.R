@@ -12,6 +12,11 @@
 #'  It will affect the authentication panel and the admin page.
 #' @param language Language to use for labels, supported values are : "en", "fr", "pt-BR", "es", "de", "pl", "ja", "el", "id", "zh-CN".
 #' @param fab_position Position for the FAB button, see \code{\link{fab_button}} for options.
+#' @param entra Sign people in through Entra first (spec
+#'  docs/specs/2026-11-30-entra-secure-app.md). With an identity the app opens without
+#'  password window; without one the old window follows, or the rejection page when
+#'  \code{options(shinymanager.entra_reject = TRUE)} is set. Use the same value in
+#'  \code{secure_app} and \code{secure_server}.
 #'
 #' @note A special input value will be accessible server-side with \code{input$shinymanager_where}
 #'  to know in which step user is : authentication, application, admin or password.
@@ -32,7 +37,8 @@ secure_app <- function(ui,
                        head_auth = NULL,
                        theme = NULL,
                        language = "en",
-                       fab_position = "bottom-right") {
+                       fab_position = "bottom-right",
+                       entra = TRUE) {
   if (!language %in% c("en", "fr", "pt-BR", "es", "de", "pl", "ja", "el", "id", "zh-CN")) {
     warning("Only supported language for the now are: en, fr, pt-BR, es, de, pl, ja, el, id, zh-CN", call. = FALSE)
     language <- "en"
@@ -47,6 +53,10 @@ secure_app <- function(ui,
   }
 
   function(request) {
+    if (isTRUE(entra)) {
+      entra_ui <- entra_secure_request(request, ui)
+      if (!is.null(entra_ui)) return(entra_ui)
+    }
     query <- parseQueryString(request$QUERY_STRING)
     token <- gsub('\"', "", query$token)
     admin <- query$admin
@@ -180,6 +190,9 @@ secure_app <- function(ui,
 #'  Default is to check for the password to have at least one number, one lowercase,
 #'  one uppercase and be of length 6 at least.
 #' @param session Shiny session.
+#' @param entra See \code{secure_app}. In an Entra session the returned
+#'  \code{reactiveValues} hold \code{user}, \code{permission}, \code{email} and \code{mode},
+#'  and \code{check_credentials} is never evaluated.
 #'
 #' @details
 #'
@@ -239,7 +252,15 @@ secure_server <- function(check_credentials,
                           fileEncoding = "",
                           keep_token = FALSE,
                           validate_pwd = NULL,
-                          session = shiny::getDefaultReactiveDomain()) {
+                          session = shiny::getDefaultReactiveDomain(),
+                          entra = TRUE) {
+
+  # An Entra session returns here, before check_credentials is ever evaluated:
+  # check_credentials(path) would open the old user file.
+  if (isTRUE(entra)) {
+    entra_rv <- entra_secure_session(session)
+    if (!is.null(entra_rv)) return(entra_rv)
+  }
 
   session$setBookmarkExclude(c(session$getBookmarkExclude(),
                                "shinymanager_language",

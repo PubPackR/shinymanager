@@ -35,7 +35,13 @@ dashboard without app access of their own.
 
 ## Login fallback
 The old password login window. Until the old user file is retired, a person without an account,
-or without an Entra or Google identity, sees it instead of being turned away.
+or without an Entra or Google identity, sees it instead of being turned away. It ends when
+rejection becomes the default.
+
+## Rejection
+What a person without an account, without app access or without an Entra or Google identity sees
+once the login fallback is gone: a page saying they have no access, with no password field. On a
+laptop without a Google login it says how to sign in instead.
 
 ## Login log
 One entry per sign-in through the Entra or Google identity: who and which dashboard. Viewing as
