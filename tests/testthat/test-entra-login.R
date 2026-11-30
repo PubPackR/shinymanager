@@ -111,6 +111,22 @@ test_that("impersonation takes user and role of the target and keeps the actor",
   expect_error(entra_impersonate(normal, target), "product or admin list")
   expect_equal(entra_status_text(normal),
                "angemeldet als tim.roensch@studyflix.de · Modus: Normal")
+  expect_false(entra_viewing_without_access(id))
+  expect_false(entra_viewing_without_access(normal))
+})
+
+test_that("viewing a person without app access is flagged", {
+  actor <- entra_identity("admin@studyflix.de", "produkt", "Entwickler", "product",
+                          "Ada Admin", "admin")
+  target <- account_row("new.person@studyflix.de", "New Person", "Mitarbeiter", FALSE)
+  id <- entra_impersonate(actor, target)
+  expect_true(entra_viewing_without_access(id))
+  expect_equal(entra_status_text(id),
+               "angemeldet als admin@studyflix.de · Modus: als New Person (ohne Freigabe)")
+
+  # a target row without the column (older callers) is not flagged
+  id <- entra_impersonate(actor, target[, c("email", "full_name", "role_name")])
+  expect_false(entra_viewing_without_access(id))
 })
 
 

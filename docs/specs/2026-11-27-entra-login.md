@@ -56,12 +56,13 @@ on the admin or product list see all dashboards without own app access rows.
   `config.shiny_impersonation_log`.
 - **Q54 Scope:** shinymanager, template, keys, GSM admin list, login log, display, start page
   admin view; the six apps with their own `secure_app` stay with T5; 5 SP; three PRs.
-- **Q55 Pilot:** shiny-25.
+- **Q55 Pilot:** shiny-25. *Replaced by Q65: the pilot is shiny-20.*
 - **Q56 Secret:** `studyflix-shiny-admin-list` as JSON `{"admin":[...],"product":[...]}`.
 - **Q57 Display:** "angemeldet als <email> · Modus: Produkt / Normal / als <Name>".
 - **Q58 New default for `run_dashboard()` (replaces Q50):** `login = "auto"` with the order header
   → gcloud (local, interactive) → old SQLite window; `login = "sqlite"` stays as a parameter;
   every app gets "auto" with its next redeploy, tested first with the pilot on `_test`.
+  *The default part is replaced by Q65.*
 - **Q59 Fallback instead of rejection until T5:** without header or account the dashboard shows
   the old login window; rejection comes with T5.
 - **Q61 `billomat_db_key`:** maps to `studyflix-legacy-data-key-billomat`; the values are
@@ -72,6 +73,15 @@ on the admin or product list see all dashboards without own app access rows.
   (`studyflix-shiny-admin-list` and the one from Q62) and informs Esta.
 - **Q64 View as another person from the start page:** not offered there; "als Person ansehen"
   lives in each dashboard (bottom right), the start page shows list members all dashboards.
+- **Q65 Default only after the pilot (30.11.2026, replaces the default part of Q58 and Q55):**
+  `run_dashboard()` keeps `login = "sqlite"` as default; the pilot opts in with
+  `login = "auto"`, and a follow-up flips the default. Reason: every app process loads the
+  template on its next start, and `_test` instances source the productive shiny-99-modules, so a
+  default of "auto" would reach all apps before any pilot. Pilot app: shiny-20 (Moritz).
+- **Q66 View as people without app access:** the picker shows two groups, with and without app
+  access to this dashboard (a `_test` instance counts as its own dashboard). People without
+  access can be viewed too, so access can be checked before it is granted, but the dashboard
+  shows a clear warning at the top and the status line says "(ohne Freigabe)".
 
 ## Affected
 
@@ -84,7 +94,7 @@ on the admin or product list see all dashboards without own app access rows.
 - Read: `config.shiny_accounts`, `config.shiny_app_access`, `config.shiny_apps`,
   `raw.personio_persons`; written: `config.shiny_login_log`, `config.shiny_impersonation_log`.
 - New Secret Manager secret `studyflix-shiny-admin-list` (created by hand).
-- Pilot redeploy: shiny-25 `_test`.
+- Pilot: shiny-20 `_test` with `login = "auto"` (Q65).
 
 ## Out of scope
 
@@ -95,11 +105,12 @@ on the admin or product list see all dashboards without own app access rows.
 
 ## Validation
 
-1. Locally in Positron, signed in to gcloud: shiny-25 opens without a window, bottom right shows
+1. Locally in Positron, signed in to gcloud: shiny-20 opens without a window, bottom right shows
    your e-mail and "Modus: Produkt"; "als Person ansehen" with a salesperson shows that person's
    data and writes one row to `config.shiny_impersonation_log`.
-2. shiny-25 `_test` on the server: opens without a window, one row in `config.shiny_login_log`.
+2. shiny-20 `_test` on the server: opens without a window, one row in `config.shiny_login_log`.
 3. An e-mail without account (deactivate it in shiny-21): the old login window appears and works
    with the SQLite password.
 4. The Billomat figures in shiny-25 load (key from Secret Manager).
 5. shiny-00-start-page shows all listed dashboards for a person on the admin list.
+6. "als Person ansehen" lists people with and without app access in two groups; viewing a   person without access shows the warning at the top and "(ohne Freigabe)" bottom right.
