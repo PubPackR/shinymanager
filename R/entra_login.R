@@ -201,18 +201,28 @@ entra_find_account <- function(con, email, app_name) {
 #' Active accounts a list member can view the dashboard as
 #'
 #' @param con DBI connection or pool.
-#' @return Data frame `email`, `full_name`, `role_name`, sorted by name.
+#' @param app_name App folder name. Fills `has_app_access`; with NULL the
+#'   column is NA.
+#' @return Data frame `email`, `full_name`, `role_name`, `has_app_access`,
+#'   sorted by name.
 #' @export
-entra_list_accounts <- function(con) {
+entra_list_accounts <- function(con, app_name = NULL) {
   # ---- start ---- #
   DBI::dbGetQuery(con, "
     SELECT lower(trim(a.email)) AS email,
            trim(concat(p.first_name, ' ', p.name)) AS full_name,
-           a.role_name
+           a.role_name,
+           CASE WHEN $1::text IS NULL THEN NULL
+                ELSE EXISTS (
+                  SELECT 1 FROM config.shiny_app_access x
+                  WHERE x.account_id = a.id AND x.app_name = $1::text
+                )
+           END AS has_app_access
     FROM config.shiny_accounts a
     JOIN raw.personio_persons p ON p.id = a.personio_person_id
     WHERE a.is_active
-    ORDER BY lower(trim(concat(p.first_name, ' ', p.name)))")
+    ORDER BY lower(trim(concat(p.first_name, ' ', p.name)))",
+    params = list(if (is.null(app_name)) NA_character_ else app_name))
 }
 
 
@@ -232,16 +242,21 @@ entra_list_accounts <- function(con) {
 #' @param display_name Own name of the person who logged in.
 #' @param list_role `"admin"`, `"product"` or NA.
 #' @param viewed_as_email,viewed_as_name Target of an impersonation, else NA.
+#' @param viewed_as_has_access Whether the target has app access to this
+#'   dashboard; FALSE makes the dashboard warn (spec, Q66). NA outside an
+#'   impersonation.
 #' @return Named list.
 #' @export
 entra_identity <- function(email, user, permission, mode, display_name = email,
                            list_role = NA_character_,
                            viewed_as_email = NA_character_,
-                           viewed_as_name = NA_character_) {
+                           viewed_as_name = NA_character_,
+                           viewed_as_has_access = NA) {
   # ---- start ---- #
   list(email = email, user = user, permission = permission, mode = mode,
        display_name = display_name, list_role = list_role,
-       viewed_as_email = viewed_as_email, viewed_as_name = viewed_as_name)
+       viewed_as_email = viewed_as_email, viewed_as_name = viewed_as_name,
+       viewed_as_has_access = viewed_as_has_access)
 }
 
 
@@ -302,7 +317,25 @@ entra_impersonate <- function(identity, target) {
   identity$mode <- "impersonation"
   identity$viewed_as_email <- target$email[1]
   identity$viewed_as_name <- target$full_name[1]
+  identity$viewed_as_has_access <- if ("has_app_access" %in% names(target)) {
+    as.logical(target$has_app_access[1])
+  } else {
+    NA
+  }
   identity
+}
+
+
+#' Whether the session views as a person without app access
+#'
+#' @param identity Identity of the session.
+#' @return TRUE only for an impersonation of an account without app access to
+#'   this dashboard.
+#' @export
+entra_viewing_without_access <- function(identity) {
+  # ---- start ---- #
+  identical(identity$mode, "impersonation") &&
+    identical(identity$viewed_as_has_access, FALSE)
 }
 
 
@@ -315,7 +348,8 @@ entra_status_text <- function(identity) {
   # ---- start ---- #
   mode <- switch(identity$mode,
     product = "Produkt",
-    impersonation = paste("als", identity$viewed_as_name),
+    impersonation = paste0("als ", identity$viewed_as_name,
+                           if (entra_viewing_without_access(identity)) " (ohne Freigabe)"),
     "Normal"
   )
   paste0("angemeldet als ", identity$email, " · Modus: ", mode)
