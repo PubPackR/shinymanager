@@ -34,13 +34,11 @@
 entra_admin_list_secret <- "studyflix-shiny-admin-list"
 
 # Keys a logged-in session may still need, mapped to their Secret Manager
-# names (spec 2026-11-27, Q51 and Q61-Q62; spec 2026-11-30, Q70). Every other key of keys_database resolves to
+# names (spec, Q51 and Q61-Q62). Every other key of keys_database resolves to
 # NULL under the Entra login.
 entra_gsm_keys <- c(
   billomat_db_key = "studyflix-legacy-data-key-billomat",
-  passwort_bonus_report_xlsx = "studyflix-shiny-bonus-report-xlsx-password",
-  # T5 Q70, shiny-41
-  openrouter_public_key = "studyflix-openrouter-api-key"
+  passwort_bonus_report_xlsx = "studyflix-shiny-bonus-report-xlsx-password"
 )
 
 entra_session_key <- "shinymanager_entra_login"

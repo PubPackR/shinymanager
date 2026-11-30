@@ -36,8 +36,6 @@ restart, without code changes.
 - Page reloads for view-as use a small custom message handler, not shinyjs.
 - Rejection is an option, `shinymanager.entra_reject`, `FALSE` until the accounts are synced; a
   later PR makes it the default.
-- `custom_access_keys(_2)` in an Entra session also serves `openrouter_public_key` from
-  `studyflix-openrouter-api-key`.
 
 The template (shiny-99-modules) drops its own `entra_*` functions and calls the package. shiny-21,
 shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file directly.
@@ -72,17 +70,19 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   `check_shiny_accounts.sql` on a fresh copy in DBeaver; only what is missing in config is added;
   the fill ends with ROLLBACK until the result is right.
 - **Q75 Admin app shiny-21:** only people on the admin list; the four SQLite tabs go (T4 Q35).
+- **Q80 `openrouter_public_key` in Entra sessions:** "passt, Mapping raus": no mapping; it
+  resolves to NULL like `postgresql_public_key`, because under `gsm` Billomatics reads the key
+  from `studyflix-openrouter-api-key` itself and ignores the argument. The `identical()` check
+  of Q70 is dropped.
 
 ## Affected
 
-- shinymanager: `R/secure-app.R`, `R/entra_login.R`, new `R/entra_app.R`, `R/custom_functions.R`
-  (key mapping), `DESCRIPTION` (Billomatics in Suggests), tests.
-- shiny-99-modules: `func/app-templates/dashboard_template.R`, `app.R`,
-  `func/custom_user_role.R`.
+- shinymanager: `R/secure-app.R`, new `R/entra_app.R`, `NAMESPACE`, `DESCRIPTION` (Billomatics
+  in Suggests), tests.
+- shiny-99-modules: `func/app-templates/dashboard_template.R`, `app.R`.
 - shiny-41-crm_company_matching `app.R`; shiny-21-Database_Management `app.R`.
 - Read: `config.shiny_accounts`, `config.shiny_app_access`, `config.shiny_user_roles`,
   `raw.personio_persons`; written: `config.shiny_login_log`, `config.shiny_impersonation_log`.
-- GSM: `studyflix-openrouter-api-key` (sa-shiny already bound).
 
 ## Out of scope
 

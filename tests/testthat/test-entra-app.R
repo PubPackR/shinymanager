@@ -139,8 +139,8 @@ test_that("a group with one person stays a group, an empty one is left out", {
 
 # ----- Keys -------------------------------------------------------------------
 
-test_that("the OpenRouter key of an Entra session comes from Secret Manager", {
-  fetch <- function(name) paste("value of", name)
-  expect_equal(entra_access_key("openrouter_public_key", fetch),
-               "value of studyflix-openrouter-api-key")
+test_that("the OpenRouter token stays NULL in an Entra session (Q80)", {
+  # Billomatics reads the OpenRouter key from Secret Manager under gsm and
+  # ignores this argument, as for postgresql_public_key.
+  expect_null(entra_access_key("openrouter_public_key", function(name) stop("not called")))
 })
