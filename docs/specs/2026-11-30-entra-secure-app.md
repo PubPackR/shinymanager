@@ -58,7 +58,8 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
 - **Q70 keys_database.sqlite:** T5 only moves the Shiny side: the password branch of
   `custom_access_keys(_2)` is not used in Entra sessions, `openrouter_public_key` comes from
   `studyflix-openrouter-api-key` after an `identical()` check like Q61. The keys tabs in shiny-21
-  and deleting the file stay with the Secret Manager ticket, which T5 depends on.
+  and deleting the file stay with the Secret Manager ticket. *The dependency of T5 on that
+  ticket is dropped with Q81.*
 - **Q78 Rollout order:** shinymanager PR with Entra in `secure_app()`/`secure_server()`, rejection
   off; pilot on shiny-29 `_test` (restart only); restart the other 6 apps plus the PRs for
   shiny-21, 41, 99 and the template; sync accounts; rejection as package default and restart all
@@ -74,6 +75,14 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   resolves to NULL like `postgresql_public_key`, because under `gsm` Billomatics reads the key
   from `studyflix-openrouter-api-key` itself and ignores the argument. The `identical()` check
   of Q70 is dropped.
+- **Q81 shiny-21 keys tabs under the admin gate:** (c) the gate is strict now: only Entra
+  sessions of admin list members get in, a password session never does. The three
+  keys_database tabs need the login password (`key()`, `encrypted_master_key`), so they are
+  hidden and a "Secrets" tab says secrets live in Secret Manager. T5 therefore does not wait for
+  the Secret Manager ticket; that ticket removes the hidden tabs and the file. New keys are not
+  needed: on the server every app reads its service credentials from Secret Manager as
+  `sa-shiny`, whatever the login, and the two real keys_database values the apps read are mapped
+  since T3 (Q61, Q62).
 
 ## Affected
 
@@ -96,6 +105,9 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
    bottom right; `config.shiny_login_log` has the entry.
 2. As a list member on shiny-29 `_test`: "als Person ansehen" works and is logged.
 3. A template app (e.g. shiny-25 `_test`) behaves as before the template change.
-4. With `options(shinymanager.entra_reject = TRUE)` on a `_test` app: a person without account
+4. Before rejection is switched on: each of the 7 apps (shiny-17, 21, 24, 26, 29, 41, shiny-99
+   `app.R`) opened on `_test` with Entra login shows its data (Q81). Until then a password
+   login stays possible everywhere except shiny-21.
+5. With `options(shinymanager.entra_reject = TRUE)` on a `_test` app: a person without account
    sees the rejection page, no password field.
-5. After the deletion: every active app still opens.
+6. After the deletion: every active app still opens.
