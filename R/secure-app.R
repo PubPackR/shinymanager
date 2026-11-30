@@ -17,8 +17,8 @@
 #'  password window; without one the old window follows, or the rejection page when
 #'  \code{options(shinymanager.entra_reject = TRUE)} is set. Use the same value in
 #'  \code{secure_app} and \code{secure_server}. The default comes from
-#'  \code{options(shinymanager.entra)} and is \code{FALSE} until the rollout
-#'  switches it on (spec Q82). An Entra session has no admin panel, logout button
+#'  \code{options(shinymanager.entra)} and is \code{TRUE} since 1.0.529 (spec Q82);
+#'  \code{options(shinymanager.entra = FALSE)} switches it off for one app. An Entra session has no admin panel, logout button
 #'  or inactivity timeout.
 #'
 #' @note A special input value will be accessible server-side with \code{input$shinymanager_where}
@@ -41,7 +41,7 @@ secure_app <- function(ui,
                        theme = NULL,
                        language = "en",
                        fab_position = "bottom-right",
-                       entra = getOption("shinymanager.entra", FALSE)) {
+                       entra = getOption("shinymanager.entra", TRUE)) {
   if (!language %in% c("en", "fr", "pt-BR", "es", "de", "pl", "ja", "el", "id", "zh-CN")) {
     warning("Only supported language for the now are: en, fr, pt-BR, es, de, pl, ja, el, id, zh-CN", call. = FALSE)
     language <- "en"
@@ -256,7 +256,7 @@ secure_server <- function(check_credentials,
                           keep_token = FALSE,
                           validate_pwd = NULL,
                           session = shiny::getDefaultReactiveDomain(),
-                          entra = getOption("shinymanager.entra", FALSE)) {
+                          entra = getOption("shinymanager.entra", TRUE)) {
 
   # An Entra session returns here, before check_credentials is ever evaluated:
   # check_credentials(path) would open the old user file.

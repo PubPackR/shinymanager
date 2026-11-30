@@ -154,11 +154,13 @@ test_that("secure_server returns for an Entra session without evaluating check_c
   expect_equal(shiny::isolate(rv$user), "Anna A")
 })
 
-test_that("Entra is off unless the option or the argument switches it on (Q82)", {
-  expect_false(isTRUE(formals(secure_app)$entra |> eval()))
-  old <- options(shinymanager.entra = TRUE)
+test_that("Entra is on by default and the option can switch it off (Q82)", {
+  old <- options(shinymanager.entra = NULL)
   on.exit(options(old), add = TRUE)
+  expect_true(isTRUE(formals(secure_app)$entra |> eval()))
   expect_true(isTRUE(formals(secure_server)$entra |> eval()))
+  options(shinymanager.entra = FALSE)
+  expect_false(isTRUE(formals(secure_server)$entra |> eval()))
 
   req <- list(QUERY_STRING = "")
   # Without Entra the old login page is served, also when rejection is on.

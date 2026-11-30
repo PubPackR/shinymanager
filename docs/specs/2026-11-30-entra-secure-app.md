@@ -19,7 +19,7 @@ The Entra login moves from the template into shinymanager's own `secure_app()` a
 `secure_server()`, so any app that uses them signs in through Entra without code changes, once
 the default is switched on (Q82).
 
-- `secure_app(ui, ..., entra = getOption("shinymanager.entra", FALSE))`: for each request it resolves the identity as the template
+- `secure_app(ui, ..., entra = getOption("shinymanager.entra", TRUE))` (FALSE until 1.0.529): for each request it resolves the identity as the template
   did (header on the server, gcloud account on a laptop, account with app access or a list
   member, view-as token). With an identity it renders `ui` plus the hidden one-time token input,
   the status line, the no-access bar and `shinymanager_where("application")`. Without one it
