@@ -20,11 +20,12 @@ accounts <- data.frame(
 test_that("a pool that cannot be opened is not retried for five minutes", {
   entra_set_pool(NULL)
   on.exit(entra_set_pool(NULL), add = TRUE)
-  calls <- 0
-  failing <- function() { calls <<- calls + 1; stop("no database") }
+  counter <- new.env()
+  counter$calls <- 0
+  failing <- function() { counter$calls <- counter$calls + 1; stop("no database") }
   expect_message(expect_null(entra_pool(open = failing)), "no database")
   expect_null(entra_pool(open = failing))
-  expect_equal(calls, 1)
+  expect_equal(counter$calls, 1)
 
   entra_set_pool("registered")
   expect_equal(entra_pool(open = failing), "registered")
@@ -52,7 +53,7 @@ test_that("without a pool nobody is signed in", {
   expect_null(entra_secure_request(req, page, pool = NULL, is_local = FALSE))
 })
 
-test_that("an identity gets the app with token, status line and where = application", {
+test_that("an identity gets the app with token, status line and a pending where", {
   req <- list(HTTP_X_FORWARDED_EMAIL = "a@studyflix.de", QUERY_STRING = "")
   ui_fn <- function(request) shiny::tags$div("app page")
   resolve <- function(req, pool, app_name, email) {
@@ -64,7 +65,9 @@ test_that("an identity gets the app with token, status line and where = applicat
   expect_match(html, 'id="entra_login_token"', fixed = TRUE)
   expect_match(html, 'autocomplete="off"', fixed = TRUE)
   expect_match(html, "angemeldet als a@studyflix.de", fixed = TRUE)
-  expect_match(html, 'value="application"', fixed = TRUE)
+  # "application" only once the server has redeemed the token.
+  expect_match(html, 'value="entra-pending"', fixed = TRUE)
+  expect_false(grepl('value="application"', html, fixed = TRUE))
   expect_false(grepl("als Person ansehen", html, fixed = TRUE))
 })
 
@@ -96,10 +99,10 @@ test_that("a session without token is a password session, or turned away", {
 test_that("a token signs the session in and logs it", {
   id <- entra_identity("a@studyflix.de", "Anna A", "Teamlead", "normal")
   s <- fake_session(entra_issue_token(id))
-  logged <- NULL
+  logged <- new.env()
   rv <- entra_secure_session(s, pool = "pool",
-                             log = function(con, identity, app_name) logged <<- identity$email)
-  expect_equal(logged, "a@studyflix.de")
+                             log = function(con, identity, app_name) logged$email <- identity$email)
+  expect_equal(logged$email, "a@studyflix.de")
   expect_equal(shiny::isolate(rv$user), "Anna A")
   expect_equal(shiny::isolate(rv$permission), "Teamlead")
   expect_equal(entra_session_login(s)$email, "a@studyflix.de")
@@ -115,6 +118,53 @@ test_that("an impersonation that cannot be logged is not opened", {
                  "db down")
   expect_null(shiny::isolate(rv$user))
   expect_null(entra_session_login(s))
+})
+
+test_that("an expired token never borrows another session's password login", {
+  old_user <- .entra_state$legacy_user_name
+  old_key <- .entra_state$legacy_key
+  on.exit({
+    .entra_state$legacy_user_name <- old_user
+    .entra_state$legacy_key <- old_key
+  }, add = TRUE)
+  .entra_state$legacy_user_name <- function() "Other Person"
+  .entra_state$legacy_key <- function() "other password"
+
+  s <- fake_session("no-such-token")
+  rv <- entra_secure_session(s, pool = "pool")
+  expect_null(shiny::isolate(rv$user))
+  shiny::withReactiveDomain(s, {
+    expect_null(user_name())
+    expect_null(key())
+  })
+})
+
+
+# ----- secure_app() / secure_server() -----------------------------------------
+
+test_that("secure_server returns for an Entra session without evaluating check_credentials", {
+  id <- entra_identity("a@studyflix.de", "Anna A", "Teamlead", "normal")
+  s <- fake_session(entra_issue_token(id))
+  entra_set_pool("pool")
+  on.exit(entra_set_pool(NULL), add = TRUE)
+  old <- options(shinymanager.application = "test-app")
+  on.exit(options(old), add = TRUE)
+  rv <- secure_server(check_credentials = stop("check_credentials was evaluated"),
+                      session = s, entra = TRUE)
+  expect_equal(shiny::isolate(rv$user), "Anna A")
+})
+
+test_that("Entra is off unless the option or the argument switches it on (Q82)", {
+  expect_false(isTRUE(formals(secure_app)$entra |> eval()))
+  old <- options(shinymanager.entra = TRUE)
+  on.exit(options(old), add = TRUE)
+  expect_true(isTRUE(formals(secure_server)$entra |> eval()))
+
+  req <- list(QUERY_STRING = "")
+  # Without Entra the old login page is served, also when rejection is on.
+  options(shinymanager.entra = FALSE, shinymanager.entra_reject = TRUE)
+  html <- as.character(secure_app(page)(req))
+  expect_false(grepl("keinen Zugriff auf dieses Dashboard", html, fixed = TRUE))
 })
 
 

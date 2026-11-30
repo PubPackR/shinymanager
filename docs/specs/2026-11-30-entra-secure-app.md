@@ -16,10 +16,10 @@ shiny-99 `app.R:343` reads the role straight from it, and shiny-21 still has its
 ## Solution
 
 The Entra login moves from the template into shinymanager's own `secure_app()` and
-`secure_server()`, so any app that uses them signs in through Entra after a package install and a
-restart, without code changes.
+`secure_server()`, so any app that uses them signs in through Entra without code changes, once
+the default is switched on (Q82).
 
-- `secure_app(ui, ..., entra = TRUE)`: for each request it resolves the identity as the template
+- `secure_app(ui, ..., entra = getOption("shinymanager.entra", FALSE))`: for each request it resolves the identity as the template
   did (header on the server, gcloud account on a laptop, account with app access or a list
   member, view-as token). With an identity it renders `ui` plus the hidden one-time token input,
   the status line, the no-access bar and `shinymanager_where("application")`. Without one it
@@ -34,6 +34,13 @@ restart, without code changes.
   `entra_set_pool()` so Entra sessions keep sharing one connection. If no pool can be opened the
   app falls back to the password window (or the rejection page).
 - Page reloads for view-as use a small custom message handler, not shinyjs.
+- The page carries `shinymanager_where("entra-pending")`; the server switches it to
+  "application" only after the token is redeemed, so an expired login never starts an app
+  without user. A session with token never falls back to another session's password login
+  (`user_name()`, `key()`).
+- An Entra session has no shinymanager admin panel, logout button or inactivity timeout.
+- On `_test` instances the app name ends in `_test` and has no app access rows, so only list
+  members get in there; checks for other people use "als Person ansehen".
 - Rejection is an option, `shinymanager.entra_reject`, `FALSE` until the accounts are synced; a
   later PR makes it the default.
 
@@ -63,7 +70,7 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
 - **Q78 Rollout order:** shinymanager PR with Entra in `secure_app()`/`secure_server()`, rejection
   off; pilot on shiny-29 `_test` (restart only); restart the other 6 apps plus the PRs for
   shiny-21, 41, 99 and the template; sync accounts; rejection as package default and restart all
-  apps; delete the SQLite.
+  apps; delete the SQLite. *Order replaced by Q82.*
 - **Q79 Story points and cut:** 5 SP, one subtask per PR, sync and deletion as closing subtasks.
 - **Q73 Laptop copies:** a message in the data team's Teams channel with the delete command; each
   person confirms there.
@@ -75,6 +82,14 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   resolves to NULL like `postgresql_public_key`, because under `gsm` Billomatics reads the key
   from `studyflix-openrouter-api-key` itself and ignores the argument. The `identical()` check
   of Q70 is dropped.
+- **Q82 Entra off by default until the rollout (replaces the "restart only" part of Q68 and the
+  order of Q78):** (a) `entra` defaults to `getOption("shinymanager.entra", FALSE)`, because
+  the package sits in the server's shared library and every app picks it up on its next process
+  start, so the install alone would switch all 7 apps at once. Order: install (no effect);
+  pilot shiny-29 `_test` from a branch with `options(shinymanager.entra = TRUE)`; deploy the
+  template and the PRs for shiny-21 (which sets the option itself), 41 and 99; a shinymanager
+  release switches the default on; check every app (validation 4); rejection as default; delete
+  the file. Rollback of the default release: reinstall 1.0.528.
 - **Q81 shiny-21 keys tabs under the admin gate:** (c) the gate is strict now: only Entra
   sessions of admin list members get in, a password session never does. The three
   keys_database tabs need the login password (`key()`, `encrypted_master_key`), so they are
@@ -105,9 +120,10 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
    bottom right; `config.shiny_login_log` has the entry.
 2. As a list member on shiny-29 `_test`: "als Person ansehen" works and is logged.
 3. A template app (e.g. shiny-25 `_test`) behaves as before the template change.
-4. Before rejection is switched on: each of the 7 apps (shiny-17, 21, 24, 26, 29, 41, shiny-99
-   `app.R`) opened on `_test` with Entra login shows its data (Q81). Until then a password
-   login stays possible everywhere except shiny-21.
+4. Right after the default release, before rejection is switched on: each of the 7 apps
+   (shiny-17, 21, 24, 26, 29, 41, shiny-99 `app.R`) shows its data with Entra login, also
+   "als Person ansehen" for a sales person with permission level 0 (Q81, Q82). Until then a
+   password login stays possible everywhere except shiny-21.
 5. With `options(shinymanager.entra_reject = TRUE)` on a `_test` app: a person without account
    sees the rejection page, no password field.
 6. After the deletion: every active app still opens.

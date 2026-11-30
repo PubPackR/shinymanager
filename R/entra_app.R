@@ -69,7 +69,14 @@ entra_set_pool <- function(pool) {
 #' @export
 entra_pool <- function(open = entra_open_pool) {
   # ---- start ---- #
-  if (!is.null(.entra_state$pool)) return(.entra_state$pool)
+  pool <- .entra_state$pool
+  if (!is.null(pool)) {
+    # A pool its owner has closed (e.g. the template's onStop) is forgotten.
+    closed <- (inherits(pool, "Pool") || inherits(pool, "DBIConnection")) &&
+      !isTRUE(tryCatch(DBI::dbIsValid(pool), error = function(e) FALSE))
+    if (!closed) return(pool)
+    .entra_state$pool <- NULL
+  }
   failed_at <- .entra_state$pool_failed_at
   if (!is.null(failed_at) && difftime(Sys.time(), failed_at, units = "secs") < 300) {
     return(NULL)
@@ -162,7 +169,9 @@ entra_search_js <- "
 #' @param identity Identity of the request.
 #' @param token One-time login token.
 #' @return tagList: hidden token input, status line, no-access bar,
-#'   `shinymanager_where("application")`.
+#'   `shinymanager_where("entra-pending")`. The server switches it to
+#'   "application" once the token is redeemed, so apps waiting for
+#'   "application" never start in a session without identity.
 #' @export
 entra_app_extras <- function(identity, token) {
   # ---- start ---- #
@@ -191,7 +200,7 @@ entra_app_extras <- function(identity, token) {
                " hat aktuell keinen Zugriff auf dieses Dashboard. Du siehst eine Vorschau.")
       )
     },
-    shinymanager_where("application")
+    shinymanager_where("entra-pending")
   )
 }
 
@@ -253,8 +262,9 @@ entra_secure_request <- function(request, ui, pool = entra_pool(), is_local = in
     return(NULL)
   }
 
-  token <- entra_issue_token(identity)
+  # The UI first, so a slow ui() does not use up the token's lifetime.
   if (is.function(ui)) ui <- ui(request)
+  token <- entra_issue_token(identity)
   shiny::tagList(ui, entra_app_extras(identity, token))
 }
 
@@ -279,6 +289,12 @@ entra_secure_session <- function(session, pool = entra_pool(), log = entra_log_s
     if (entra_reject_enabled()) return(shiny::reactiveValues())
     return(NULL)
   }
+
+  # A session with token never falls back to the password login of another
+  # session in this process: user_name() and key() stay NULL unless the token
+  # is redeemed below.
+  session$userData$shinymanager_legacy_user_name <- function() NULL
+  session$userData$shinymanager_legacy_key <- function() NULL
 
   identity <- entra_redeem_token(token)
   if (is.null(identity)) {
@@ -311,7 +327,9 @@ entra_secure_session <- function(session, pool = entra_pool(), log = entra_log_s
   }
 
   entra_set_session_login(session, identity)
-  if (!is.na(identity$list_role)) entra_view_as_server(session, pool, identity)
+  if (!is.na(identity$list_role) && !is.null(pool)) entra_view_as_server(session, pool, identity)
+  shiny::updateSelectInput(session, "shinymanager_where",
+                           choices = "application", selected = "application")
 
   shiny::reactiveValues(user = identity$user, permission = identity$permission,
                         email = identity$email, mode = identity$mode)
