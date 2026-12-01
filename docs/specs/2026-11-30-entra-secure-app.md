@@ -106,6 +106,11 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   R session and asks once per session, as the old login did. Not chosen: reading `pgpass.conf`
   or `PGPASSWORD`, because the local database holds copies of production data and its password
   should not sit in a plain-text file (Billomatics 0.0.0.9188).
+- **Q84 secretsR version:** (b) shinymanager has no `Remotes` pin on secretsR any more and only
+  imports `secretsR (>= 0.2.0)`; Billomatics, installed before shinymanager, decides the version.
+  The Shiny image keeps secretsR 0.2.0 through Billomatics `c18421da`; laptops get 0.3.0 through
+  Billomatics `main`. Before, installing shinymanager after Billomatics `main` could downgrade
+  secretsR to 0.2.0, and Billomatics then failed to load (shinymanager 1.0.531).
 
 ## Affected
 
