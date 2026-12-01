@@ -100,6 +100,12 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   needed: on the server every app reads its service credentials from Secret Manager as
   `sa-shiny`, whatever the login, and the two real keys_database values the apps read are mapped
   since T3 (Q61, Q62).
+- **Q83 Local database password in Entra sessions:** (a) on a laptop there is no typed password
+  for `postgres_connect(local_pw = key())`, so Billomatics asked for the local PostgreSQL
+  password on every connection. Billomatics keeps the password that connected in memory for the
+  R session and asks once per session, as the old login did. Not chosen: reading `pgpass.conf`
+  or `PGPASSWORD`, because the local database holds copies of production data and its password
+  should not sit in a plain-text file (Billomatics 0.0.0.9188).
 
 ## Affected
 
