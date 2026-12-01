@@ -36,20 +36,35 @@ test_that("a pool that cannot be opened is not retried for five minutes", {
 
 page <- shiny::tags$div("app page")
 
-test_that("without e-mail the request falls back, or is turned away once rejection is on", {
-  req <- list(QUERY_STRING = "")
-  expect_null(entra_secure_request(req, page, pool = "pool", is_local = FALSE))
-
-  old <- options(shinymanager.entra_reject = TRUE)
+test_that("without e-mail the request is turned away, or falls back when rejection is off", {
+  old <- options(shinymanager.entra_reject = NULL)
   on.exit(options(old), add = TRUE)
+  req <- list(QUERY_STRING = "")
   html <- as.character(entra_secure_request(req, page, pool = "pool", is_local = FALSE))
   expect_match(html, "keinen Zugriff auf dieses Dashboard", fixed = TRUE)
   expect_false(grepl("password", html, ignore.case = TRUE))
   expect_false(grepl("app page", html, fixed = TRUE))
+
+  options(shinymanager.entra_reject = FALSE)
+  expect_null(entra_secure_request(req, page, pool = "pool", is_local = FALSE))
 })
 
-test_that("without a pool nobody is signed in", {
+test_that("rejection is on by default (Q69)", {
+  old <- options(shinymanager.entra_reject = NULL)
+  on.exit(options(old), add = TRUE)
+  expect_true(entra_reject_enabled())
+  options(shinymanager.entra_reject = FALSE)
+  expect_false(entra_reject_enabled())
+})
+
+test_that("without a pool nobody is signed in and the rejection page follows", {
+  old <- options(shinymanager.entra_reject = NULL)
+  on.exit(options(old), add = TRUE)
   req <- list(HTTP_X_FORWARDED_EMAIL = "a@studyflix.de", QUERY_STRING = "")
+  html <- as.character(entra_secure_request(req, page, pool = NULL, is_local = FALSE))
+  expect_match(html, "keinen Zugriff auf dieses Dashboard", fixed = TRUE)
+
+  options(shinymanager.entra_reject = FALSE)
   expect_null(entra_secure_request(req, page, pool = NULL, is_local = FALSE))
 })
 
@@ -85,15 +100,16 @@ fake_session <- function(token = NULL) {
   s
 }
 
-test_that("a session without token is a password session, or turned away", {
-  s <- fake_session()
-  expect_null(entra_secure_session(s, pool = "pool"))
-
-  old <- options(shinymanager.entra_reject = TRUE)
+test_that("a session without token is turned away, or a password session when rejection is off", {
+  old <- options(shinymanager.entra_reject = NULL)
   on.exit(options(old), add = TRUE)
+  s <- fake_session()
   rv <- entra_secure_session(s, pool = "pool")
   expect_true(shiny::is.reactivevalues(rv))
   expect_null(shiny::isolate(rv$user))
+
+  options(shinymanager.entra_reject = FALSE)
+  expect_null(entra_secure_session(s, pool = "pool"))
 })
 
 test_that("a token signs the session in and logs it", {

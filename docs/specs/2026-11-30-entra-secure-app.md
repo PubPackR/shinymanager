@@ -41,8 +41,10 @@ the default is switched on (Q82).
 - An Entra session has no shinymanager admin panel, logout button or inactivity timeout.
 - On `_test` instances the app name ends in `_test` and has no app access rows, so only list
   members get in there; checks for other people use "als Person ansehen".
-- Rejection is an option, `shinymanager.entra_reject`, `FALSE` until the accounts are synced; a
-  later PR makes it the default.
+- Rejection is an option, `shinymanager.entra_reject`. It was `FALSE` until the accounts were
+  synced (01.12.2026) and is `TRUE` by default since 1.0.530; `FALSE` brings the password window
+  back for one app. The template keeps Entra on when its pool cannot be opened while rejection is
+  on, so such a process shows the rejection page instead of the password window.
 
 The template (shiny-99-modules) drops its own `entra_*` functions and calls the package. shiny-21,
 shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file directly.
