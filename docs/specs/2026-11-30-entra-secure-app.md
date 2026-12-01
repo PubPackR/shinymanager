@@ -106,6 +106,14 @@ shiny-41 and shiny-99 `app.R` get one PR each for the parts that read the file d
   R session and asks once per session, as the old login did. Not chosen: reading `pgpass.conf`
   or `PGPASSWORD`, because the local database holds copies of production data and its password
   should not sit in a plain-text file (Billomatics 0.0.0.9188).
+- **Q85 Lifetime of the local database password (replaces Q83):** (a) kept for one app run only.
+  Q83 cached it in `Billomatics::postgres_connect()` for the whole R session, which also held it
+  in every analysis or one-off that never started an app; that is reverted (Billomatics
+  0.0.0.9189). Instead `entra_local_db_password()` asks once per app run on a laptop and an
+  app-level `shiny::onStop()` callback drops it; `key()` returns it in Entra sessions, so every
+  `postgres_connect(local_pw = key())` keeps working, and shinymanager's and the template's login
+  pools use it too. On the server it is NULL (shinymanager 1.0.532). Outside apps
+  `postgres_connect()` asks on every connection, as before.
 - **Q84 secretsR version:** (b) shinymanager has no `Remotes` pin on secretsR any more and only
   imports `secretsR (>= 0.2.0)`; Billomatics, installed before shinymanager, decides the version.
   The Shiny image keeps secretsR 0.2.0 through Billomatics `c18421da`; laptops get 0.3.0 through

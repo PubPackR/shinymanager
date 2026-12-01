@@ -511,7 +511,8 @@ user_name <- function() {
 #' Password of the logged-in user
 #'
 #' Replaces the global closure that the password login used to assign. A
-#' session with Entra login has no password and gets NULL; a session with
+#' session with Entra login gets the local database password of the app run
+#' on a laptop (entra_local_db_password()) and NULL on the server; a session with
 #' password login gets its own password; outside any session the password of
 #' the last password login in this process, as before.
 #'
@@ -519,9 +520,74 @@ user_name <- function() {
 #' @export
 key <- function() {
   # ---- start ---- #
-  if (!is.null(entra_session_login())) return(NULL)
+  # An Entra session has no typed password. On a laptop key() was always the
+  # password of the local database (postgres_connect(local_pw = key())), so it
+  # returns that, asked once per app run (spec Q85); on the server NULL.
+  if (!is.null(entra_session_login())) return(entra_local_db_password())
   fn <- entra_legacy_fn("key")
   if (is.null(fn)) NULL else fn()
+}
+
+
+# ----- Local database password ------------------------------------------------
+
+#' Password of the local database for the running app
+#'
+#' On a laptop an app with Entra login has no typed password to pass to
+#' `Billomatics::postgres_connect(local_pw = ...)`. This asks once per app run
+#' and keeps the password until the app stops: an app-level `shiny::onStop()`
+#' callback drops it (spec Q85). Outside a running app nothing is kept beyond
+#' that callback, and Billomatics itself keeps nothing. While the app runs,
+#' code in the same R session can read it, as it could read the former key().
+#' On the server (`interactive()` is FALSE) it returns NULL and asks nothing.
+#'
+#' @param is_local TRUE on a laptop. Defaults to `interactive()`.
+#' @param ask Function asking for the password. Injected in tests.
+#' @param on_app_stop Function registering a callback for the end of the app
+#'   run. Injected in tests.
+#' @return Character scalar or NULL.
+#' @export
+entra_local_db_password <- function(is_local = interactive(),
+                                    ask = entra_ask_local_db_password,
+                                    on_app_stop = function(fun) shiny::onStop(fun, session = NULL)) {
+  # ---- start ---- #
+  if (!isTRUE(is_local)) return(NULL)
+  pw <- .entra_state$local_db_password
+  if (entra_is_password(pw)) return(pw)
+  pw <- ask()
+  if (!entra_is_password(pw)) return(NULL)
+  .entra_state$local_db_password <- pw
+  on_app_stop(entra_forget_local_db_password)
+  pw
+}
+
+#' Ask for the password of the local database
+#'
+#' @return The entered password or NULL.
+#' @noRd
+entra_ask_local_db_password <- function() {
+  # ---- start ---- #
+  getPass::getPass("Password of your local PostgreSQL database (kept until this app stops):")
+}
+
+#' Drop the local database password of the app run
+#'
+#' @return Nothing.
+#' @noRd
+entra_forget_local_db_password <- function() {
+  # ---- start ---- #
+  .entra_state$local_db_password <- NULL
+  invisible(NULL)
+}
+
+#' Whether a value is a usable password
+#'
+#' @param x Value.
+#' @return TRUE for a non-empty character scalar.
+#' @noRd
+entra_is_password <- function(x) {
+  # ---- start ---- #
+  is.character(x) && length(x) == 1 && !is.na(x) && nzchar(x)
 }
 
 

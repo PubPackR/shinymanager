@@ -191,6 +191,42 @@ test_that("user_name() and key() prefer the Entra login of the session", {
   })
 })
 
+test_that("the local database password is asked once per app run and dropped at its end (Q85)", {
+  entra_forget_local_db_password()
+  on.exit(entra_forget_local_db_password(), add = TRUE)
+  asked <- 0
+  stop_callbacks <- list()
+  ask <- function() { asked <<- asked + 1; "secret" }
+  on_stop <- function(fun) stop_callbacks[[length(stop_callbacks) + 1]] <<- fun
+
+  # server: nothing asked, nothing kept
+  expect_null(entra_local_db_password(is_local = FALSE, ask = ask, on_app_stop = on_stop))
+  expect_equal(asked, 0)
+
+  # laptop: asked once, reused, one stop callback
+  expect_equal(entra_local_db_password(TRUE, ask, on_stop), "secret")
+  expect_equal(entra_local_db_password(TRUE, ask, on_stop), "secret")
+  expect_equal(asked, 1)
+  expect_length(stop_callbacks, 1)
+
+  # the app stops: the password is gone and the next run asks again
+  stop_callbacks[[1]]()
+  expect_null(.entra_state$local_db_password)
+  entra_local_db_password(TRUE, ask, on_stop)
+  expect_equal(asked, 2)
+})
+
+test_that("an empty or cancelled entry is not kept", {
+  entra_forget_local_db_password()
+  on.exit(entra_forget_local_db_password(), add = TRUE)
+  registered <- FALSE
+  on_stop <- function(fun) registered <<- TRUE
+  expect_null(entra_local_db_password(TRUE, function() "", on_stop))
+  expect_null(entra_local_db_password(TRUE, function() NULL, on_stop))
+  expect_null(.entra_state$local_db_password)
+  expect_false(registered)
+})
+
 test_that("keys of an Entra session come from Secret Manager or are NULL", {
   fetch <- function(name) paste("value of", name)
   expect_equal(entra_access_key("billomat_db_key", fetch),

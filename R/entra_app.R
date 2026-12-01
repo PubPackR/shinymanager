@@ -108,7 +108,9 @@ entra_open_pool <- function() {
   Billomatics::postgres_connect(
     needed_tables = entra_needed_tables(),
     postgres_keys = keys$postgresql,
-    update_local_tables = FALSE
+    update_local_tables = FALSE,
+    # Laptop: the password of this app run, shared with key() (Q85).
+    local_pw = entra_local_db_password()
   )
 }
 
