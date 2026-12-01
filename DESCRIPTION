@@ -1,6 +1,6 @@
 Package: shinymanager
 Title: Authentication Management for 'Shiny' Applications
-Version: 1.0.530
+Version: 1.0.531
 Authors@R: c(
     person("Benoit", "Thieurmel", email = "bthieurmel@gmail.com", role = c("aut", "cre")),
     person("Victor", "Perrier", email = "victor.perrier@dreamRs.fr", role = c("aut"))
@@ -36,5 +36,3 @@ Suggests:
     Billomatics,
     sparklyr
 VignetteBuilder: knitr
-Remotes:
-    PubPackR/secretsR@ef27b47610de34f69e8d3f920030900601a6d041
