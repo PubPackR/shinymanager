@@ -9,8 +9,8 @@
 #   1. Server: X-Forwarded-Email from oauth2-proxy; laptop: gcloud account.
 #   2. Active account with app access, or a member of the product or admin
 #      list -> logged in, no window. A list member may view as someone else.
-#   3. Otherwise the login fallback (old password window), or the rejection
-#      page once options(shinymanager.entra_reject = TRUE) is set.
+#   3. Otherwise the rejection page (default since 1.0.530), or the old password
+#      window when options(shinymanager.entra_reject = FALSE) is set.
 # The identity travels from ui(req) to the server as a one-time token in a
 # hidden input; secure_server() redeems it and never evaluates its
 # check_credentials argument for such a session, so the old user file is not
@@ -31,11 +31,12 @@ entra_app_name <- function() {
 
 #' Whether people without identity or account are turned away
 #'
-#' @return TRUE once rejection is on (option `shinymanager.entra_reject`).
+#' @return TRUE unless `options(shinymanager.entra_reject = FALSE)` is set (default
+#'   TRUE since 1.0.530, spec Q69).
 #' @export
 entra_reject_enabled <- function() {
   # ---- start ---- #
-  isTRUE(getOption("shinymanager.entra_reject", FALSE))
+  isTRUE(getOption("shinymanager.entra_reject", TRUE))
 }
 
 

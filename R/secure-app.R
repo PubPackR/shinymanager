@@ -14,8 +14,8 @@
 #' @param fab_position Position for the FAB button, see \code{\link{fab_button}} for options.
 #' @param entra Sign people in through Entra first (spec
 #'  docs/specs/2026-11-30-entra-secure-app.md). With an identity the app opens without
-#'  password window; without one the old window follows, or the rejection page when
-#'  \code{options(shinymanager.entra_reject = TRUE)} is set. Use the same value in
+#'  password window; without one the rejection page follows (default since 1.0.530, spec
+#'  Q69), or the old window when \code{options(shinymanager.entra_reject = FALSE)} is set. Use the same value in
 #'  \code{secure_app} and \code{secure_server}. The default comes from
 #'  \code{options(shinymanager.entra)} and is \code{TRUE} since 1.0.529 (spec Q82);
 #'  \code{options(shinymanager.entra = FALSE)} switches it off for one app. An Entra session has no admin panel, logout button
